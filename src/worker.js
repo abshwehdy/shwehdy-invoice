@@ -41,14 +41,14 @@ const ADDRESS = ["address_en", "address_ar", "city_en", "city_ar", "postal_code"
 
 const ENTITIES = {
   issuers: {
-    text: ["name_en", "name_ar", ...ADDRESS, "phone", "email", "website", "tax_id", "color",
+    text: ["internal_name", "name_en", "name_ar", ...ADDRESS, "phone", "email", "website", "tax_id", "color",
       "invoice_prefix", "quote_prefix", "default_currency", "default_lang", "terms_en", "terms_ar", "footer_en", "footer_ar"],
     images: ["logo"],
     ints: ["start_number", "yearly_reset", "pad", "default_bank_id", "archived"],
     docCol: "issuer_id",
   },
   clients: {
-    text: ["name_en", "name_ar", "contact", ...ADDRESS, "email", "phone", "tax_id", "default_currency", "default_lang", "notes"],
+    text: ["internal_name", "name_en", "name_ar", "contact", ...ADDRESS, "email", "phone", "tax_id", "default_currency", "default_lang", "notes"],
     images: [],
     ints: ["default_issuer_id", "default_bank_id", "terms_days", "archived"],
     docCol: "client_id",
@@ -389,11 +389,12 @@ async function listDocs(env, url) {
   if (isDate(p.get("to"))) { where.push("d.issue_date <= ?"); args.push(p.get("to")); }
   const q = (p.get("q") || "").trim();
   if (q) {
-    where.push("(d.number LIKE ?1x OR d.title LIKE ?1x OR d.reference LIKE ?1x OR c.name_en LIKE ?1x OR c.name_ar LIKE ?1x)");
+    where.push("(d.number LIKE ?1x OR d.title LIKE ?1x OR d.reference LIKE ?1x OR c.name_en LIKE ?1x OR c.name_ar LIKE ?1x OR c.internal_name LIKE ?1x)");
   }
   let sql = `SELECT d.id, d.kind, d.status, d.number, d.issue_date, d.due_date, d.currency, d.total, d.title, d.reference,
       d.lang, d.issuer_id, d.client_id, d.converted_to, d.converted_from,
-      c.name_en AS client_en, c.name_ar AS client_ar, i.name_en AS issuer_en, i.name_ar AS issuer_ar, i.color AS issuer_color,
+      c.name_en AS client_en, c.name_ar AS client_ar, c.internal_name AS client_internal,
+      i.name_en AS issuer_en, i.name_ar AS issuer_ar, i.internal_name AS issuer_internal, i.color AS issuer_color,
       COALESCE((SELECT SUM(amount) FROM payments pm WHERE pm.doc_id = d.id), 0) AS paid
     FROM documents d LEFT JOIN clients c ON c.id = d.client_id LEFT JOIN issuers i ON i.id = d.issuer_id
     WHERE ${where.join(" AND ")} ORDER BY d.issue_date DESC, d.id DESC LIMIT 1000`;
@@ -401,7 +402,7 @@ async function listDocs(env, url) {
   if (q) {
     const like = "%" + q.replace(/[%_]/g, (m) => "\\" + m) + "%";
     sql = sql.split("?1x").join("? ESCAPE '\\'");
-    for (let i = 0; i < 5; i++) args.push(like);
+    for (let i = 0; i < 6; i++) args.push(like);
   }
   const { results } = await env.DB.prepare(sql).bind(...args).all();
   const today = todayIn(TZ(env));
@@ -447,7 +448,7 @@ async function exportCsv(env, url) {
   const head = ["Number", "Status", "Issue date", "Due date", "Header", "Client", "Title", "Reference", "Currency", "Total", "Paid", "Balance"];
   const lines = [head.join(",")];
   for (const r of rows) {
-    lines.push([r.number || "(draft)", r.display_status, r.issue_date, r.due_date || "", r.issuer_en || r.issuer_ar, r.client_en || r.client_ar,
+    lines.push([r.number || "(draft)", r.display_status, r.issue_date, r.due_date || "", r.issuer_internal || r.issuer_en || r.issuer_ar, r.client_internal || r.client_en || r.client_ar,
       r.title, r.reference, r.currency, r.total, r.paid, r.balance].map(csvCell).join(","));
   }
   const kind = url.searchParams.get("kind") === "quote" ? "quotations" : "invoices";

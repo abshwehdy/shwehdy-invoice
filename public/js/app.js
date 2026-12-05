@@ -12,7 +12,10 @@ let leaveHook = null;
 const pad2 = (n) => String(n).padStart(2, "0");
 function today() { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
 const byId = (list, id) => list.find((x) => x.id === Number(id)) || null;
-const nameOf = (r) => (r ? r.name_en || r.name_ar || r.label || "(unnamed)" : "");
+// internal name first: it's what you call them; the printed names are for the invoice
+const nameOf = (r) => (r ? r.internal_name || r.name_en || r.name_ar || r.label || "(unnamed)" : "");
+const printedName = (r) => (r ? [r.name_en, r.name_ar].filter(Boolean).join(" · ") : "");
+const INTERNAL = (what) => ({ k: "internal_name", label: "Internal name", help: `Only for you — used in lists, menus and search. Never printed. The ${what} name below is what prints.` });
 const METHOD_NAMES = { bank: "Bank transfer", cash: "Cash", paypal: "PayPal", wise: "Wise", revolut: "Revolut", link: "Online link", crypto: "Crypto" };
 const bankName = (b) => {
   if (!b) return "";
@@ -162,8 +165,8 @@ async function listView(kind) {
       ${rows.map((r) => `<tr data-id="${r.id}" tabindex="0">
         <td><b>${esc(r.number || "Draft")}</b>${r.title ? `<div class="note" style="margin:0">${esc(r.title)}</div>` : ""}</td>
         <td class="mono">${esc(r.issue_date)}</td>
-        <td>${esc(r.client_en || r.client_ar || "—")}</td>
-        <td class="hide-sm"><span class="dot" style="background:${esc(r.issuer_color || "#999")}"></span>${esc(r.issuer_en || r.issuer_ar || "")}</td>
+        <td>${esc(r.client_internal || r.client_en || r.client_ar || "—")}</td>
+        <td class="hide-sm"><span class="dot" style="background:${esc(r.issuer_color || "#999")}"></span>${esc(r.issuer_internal || r.issuer_en || r.issuer_ar || "")}</td>
         <td class="mono hide-sm">${esc(r.due_date || "")}</td>
         <td class="num">${esc(money(r.total, r.currency))}</td>
         ${isInv ? `<td class="num">${r.status === "draft" || r.status === "void" ? "" : esc(money(r.balance, r.currency))}</td>` : ""}
@@ -240,10 +243,11 @@ const ADDRESS_FIELDS = [
 const ENT = {
   clients: {
     title: "Clients", one: "client",
-    cols: [["Name", (r) => esc(nameOf(r)) + (r.name_ar && r.name_en ? `<div class="note ar" style="margin:0;text-align:start">${esc(r.name_ar)}</div>` : "")],
+    cols: [["Name", (r) => `<b>${esc(nameOf(r))}</b>` + (r.internal_name && printedName(r) ? `<div class="note" style="margin:0">${esc(printedName(r))}</div>` : "")],
            ["Email", (r) => esc(r.email)], ["Phone", (r) => esc(r.phone)], ["Terms", (r) => `${r.terms_days} days`]],
     fields: () => [
-      { row: [{ k: "name_en", label: "Name (English)" }, { k: "name_ar", label: "الاسم (عربي)", dir: "rtl" }] },
+      INTERNAL("client"),
+      { row: [{ k: "name_en", label: "Name on invoice (English)" }, { k: "name_ar", label: "الاسم على الفاتورة (عربي)", dir: "rtl" }] },
       { k: "contact", label: "Contact person" },
       ...ADDRESS_FIELDS,
       { row: [{ k: "email", label: "Email", dir: "ltr" }, { k: "phone", label: "Phone", dir: "ltr" }] },
@@ -260,10 +264,11 @@ const ENT = {
   issuers: {
     title: "Headers", one: "header",
     intro: "A header is who the invoice comes from: you, or one of the companies you work for. Each has its own name, full address, logo and numbering.",
-    cols: [["Name", (r) => `<span class="dot" style="background:${esc(r.color)}"></span>${esc(nameOf(r))}`],
+    cols: [["Name", (r) => `<span class="dot" style="background:${esc(r.color)}"></span><b>${esc(nameOf(r))}</b>` + (r.internal_name && printedName(r) ? `<div class="note" style="margin:0">${esc(printedName(r))}</div>` : "")],
            ["Numbering", (r) => esc(numberPreview(r))], ["Currency", (r) => esc(r.default_currency)]],
     fields: () => [
-      { row: [{ k: "name_en", label: "Name (English)" }, { k: "name_ar", label: "الاسم (عربي)", dir: "rtl" }] },
+      INTERNAL("header"),
+      { row: [{ k: "name_en", label: "Name on invoice (English)" }, { k: "name_ar", label: "الاسم على الفاتورة (عربي)", dir: "rtl" }] },
       { sep: "Full address (printed under the name)" },
       ...ADDRESS_FIELDS,
       { sep: "Contact" },
