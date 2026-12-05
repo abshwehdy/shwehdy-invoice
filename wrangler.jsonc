@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "shwehdy-invoice",
+  "name": "invoice",
   "main": "src/worker.js",
   "compatibility_date": "2026-06-01",
 
@@ -22,17 +22,19 @@
     }
   ],
 
-  "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
-
-  // Only reachable on the custom domain, where Access sits in front.
-  "workers_dev": false,
+  // Live at https://invoice.abshwehdy.workers.dev — the hostname the Access app protects.
+  // To move to invoice.shwehdy.ly later: add
+  //   "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
+  // change the Access app's domain to match, then set workers_dev to false.
+  "workers_dev": true,
+  // preview URLs would be a second, unprotected address — keep them off
   "preview_urls": false,
 
   "vars": {
     // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
-    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_TEAM_DOMAIN": "321ly.cloudflareaccess.com",
     // "Application Audience (AUD) Tag" from the Access application's overview
-    "ACCESS_AUD": "",
+    "ACCESS_AUD": "1ef0c206eeaa9c393d5c8b950c31229d0917c4fc7b9a9ac015ba17fbb8baf2c2",
     // optional extra lock: comma-separated emails allowed in, on top of the Access policy
     "ALLOWED_EMAILS": "",
     "TIMEZONE": "Africa/Tripoli"

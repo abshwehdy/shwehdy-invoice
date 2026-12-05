@@ -1,4 +1,4 @@
-# Shwehdy Invoices — invoice.shwehdy.ly
+# Shwehdy Invoices — invoice.abshwehdy.workers.dev
 
 A private invoicing app on Cloudflare: you, or one of the companies you work for, issue invoices
 and quotations in English or Arabic, to saved clients, with saved bank details, numbered per header.
@@ -52,37 +52,28 @@ public/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
 - Issued documents keep a snapshot of the header/client/bank as they were, so editing a client
   later doesn't silently change old invoices.
 
-## Deploy (one time, ~15 minutes)
+## Deploy
 
-You need: the `shwehdy.ly` zone on your Cloudflare account, Node 18+.
+Already set up on Cloudflare:
+- D1 database `shwehdy-invoice` with the schema applied (id in `wrangler.jsonc`).
+- Cloudflare Access app protecting `invoice.abshwehdy.workers.dev`
+  (team `321ly.cloudflareaccess.com`, AUD in `wrangler.jsonc`).
 
-```bash
-npm install
-npx wrangler login
+To publish: Workers & Pages → Create → Import a repository → `abshwehdy/shwehdy-invoice`,
+build command empty, deploy command `npx wrangler deploy`. Every push to `main` then redeploys.
+(Or from a computer: `npm install && npx wrangler login && npm run deploy`.)
 
-# 1. database — already done: D1 "shwehdy-invoice" (8f37d122-…) exists with the schema
-#    applied, and its id is in wrangler.jsonc.
+The Worker is named `invoice` so it answers at https://invoice.abshwehdy.workers.dev — the same
+hostname as the Access app. Preview URLs are off so there's no second, unprotected address.
 
-# 2. Cloudflare Access (dashboard: Zero Trust → Access → Applications → Add → Self-hosted)
-#    - Application domain: invoice.shwehdy.ly
-#    - Policy: Allow → Include → Emails → your email
-#    - Login method: One-time PIN (or Google)
-#    - After saving, copy the "Application Audience (AUD) Tag"
-#    Your team domain is under Zero Trust → Settings → Custom pages (e.g. shwehdy.cloudflareaccess.com)
-#    Put both in wrangler.jsonc → vars.ACCESS_AUD and vars.ACCESS_TEAM_DOMAIN
-#    (optional) vars.ALLOWED_EMAILS = "you@example.com" as a second lock
+If Access is ever removed or its AUD / team domain don't match, the Worker refuses every request
+(it fails closed, never open).
 
-# 3. create tables + deploy (also creates the invoice.shwehdy.ly DNS record)
-npm run deploy
-```
-
-Open https://invoice.shwehdy.ly, sign in, then: **Headers → + New header**,
-**Billing details → + New**, **Clients → + New**, and create your first invoice.
-
-If `ACCESS_AUD` / `ACCESS_TEAM_DOMAIN` are empty the deployed app refuses every request — it fails
-closed rather than open.
-
-Later updates: `npm run deploy` (applies any new migrations first).
+### Moving to invoice.shwehdy.ly later
+Requires the `shwehdy.ly` zone on this Cloudflare account. In `wrangler.jsonc` add
+`"routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }]` and set
+`"workers_dev": false`; in Zero Trust edit the Access app's domain to `invoice.shwehdy.ly`
+(the AUD tag stays the same).
 
 ## Run locally
 
