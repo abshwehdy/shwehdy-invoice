@@ -33,7 +33,7 @@
     // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
     "ACCESS_TEAM_DOMAIN": "muddy-tooth-1ae2.cloudflareaccess.com, 321ly.cloudflareaccess.com",
     // "AUD tag" from Worker → Settings → Access (Application values). Several may be given, comma-separated.
-    "ACCESS_AUD": "116c2083a54b3f00b4355dca7c2ed54b76d5fc4d87a52967c2b2d4f7e570f47c",
+    "ACCESS_AUD": "723e227d39b40f75506ceadcf7af1862fb9c4d64d07befd6c234de69264b359d, 116c2083a54b3f00b4355dca7c2ed54b76d5fc4d87a52967c2b2d4f7e570f47c",
     // optional extra lock: comma-separated emails allowed in, on top of the Access policy
     "ALLOWED_EMAILS": "",
     "TIMEZONE": "Africa/Tripoli"
