@@ -3,7 +3,7 @@
 // lock, so the Worker refuses requests that somehow arrive without a valid
 // token (e.g. if the Access app is removed by mistake).
 
-let certCache = { at: 0, keys: [] };
+const certCache = {}; // team -> { at, keys }
 
 function b64urlToBytes(s) {
   s = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -16,12 +16,13 @@ function b64urlToBytes(s) {
 const decodeJson = (s) => JSON.parse(new TextDecoder().decode(b64urlToBytes(s)));
 
 async function getKeys(team) {
-  if (Date.now() - certCache.at < 3600_000 && certCache.keys.length) return certCache.keys;
+  const c = certCache[team];
+  if (c && Date.now() - c.at < 3600_000 && c.keys.length) return c.keys;
   const res = await fetch(`https://${team}/cdn-cgi/access/certs`);
   if (!res.ok) throw new Error("Could not load Access certs");
   const body = await res.json();
-  certCache = { at: Date.now(), keys: body.keys || [] };
-  return certCache.keys;
+  certCache[team] = { at: Date.now(), keys: body.keys || [] };
+  return certCache[team].keys;
 }
 
 function readCookie(req, name) {
@@ -39,7 +40,10 @@ export async function checkAccess(req, env) {
   // (wrangler dev rewrites the URL to the route's hostname, so we can't test for localhost.)
   if (env.DEV_BYPASS_AUTH === "true" && !env.ACCESS_AUD) return { ok: true, email: "dev@localhost" };
 
-  const team = (env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  // one or more team domains, comma-separated; the token's issuer picks which one
+  const teams = String(env.ACCESS_TEAM_DOMAIN || "").split(",")
+    .map((t) => t.trim().replace(/^https?:\/\//, "").replace(/\/$/, "")).filter(Boolean);
+  const team = teams.join(",");
   // one or more AUD tags, comma-separated (e.g. the Worker's Access app plus a hostname app)
   const auds = String(env.ACCESS_AUD || "").split(",").map((x) => x.trim()).filter(Boolean);
   const aud = auds.join(",");
@@ -53,10 +57,14 @@ export async function checkAccess(req, env) {
     const header = decodeJson(h);
     const payload = decodeJson(p);
     if (header.alg !== "RS256") return { ok: false, reason: "Bad token." };
+    // only ever fetch keys from a team we were configured with
+    const issHost = String(payload.iss || "").replace(/^https:\/\//, "").replace(/\/$/, "");
+    const tokenTeam = teams.length === 1 && !payload.iss ? teams[0] : teams.find((t) => t === issHost);
+    if (!tokenTeam) return { ok: false, reason: "Wrong issuer." };
 
-    let keys = await getKeys(team);
+    let keys = await getKeys(tokenTeam);
     let jwk = keys.find((k) => k.kid === header.kid);
-    if (!jwk) { certCache.at = 0; keys = await getKeys(team); jwk = keys.find((k) => k.kid === header.kid); }
+    if (!jwk) { certCache[tokenTeam] = null; keys = await getKeys(tokenTeam); jwk = keys.find((k) => k.kid === header.kid); }
     if (!jwk) return { ok: false, reason: "Unknown signing key." };
 
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
@@ -67,7 +75,6 @@ export async function checkAccess(req, env) {
     const tokenAuds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
     if (!tokenAuds.some((x) => auds.includes(x))) return { ok: false, reason: "Wrong audience." };
     if (payload.exp && payload.exp < now - 30) return { ok: false, reason: "Session expired." };
-    if (payload.iss && payload.iss !== `https://${team}`) return { ok: false, reason: "Wrong issuer." };
 
     const allowed = (env.ALLOWED_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
     const email = String(payload.email || "").toLowerCase();

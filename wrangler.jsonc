@@ -31,7 +31,7 @@
 
   "vars": {
     // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
-    "ACCESS_TEAM_DOMAIN": "321ly.cloudflareaccess.com",
+    "ACCESS_TEAM_DOMAIN": "muddy-tooth-1ae2.cloudflareaccess.com, 321ly.cloudflareaccess.com",
     // "AUD tag" from Worker → Settings → Access (Application values). Several may be given, comma-separated.
     "ACCESS_AUD": "116c2083a54b3f00b4355dca7c2ed54b76d5fc4d87a52967c2b2d4f7e570f47c",
     // optional extra lock: comma-separated emails allowed in, on top of the Access policy
