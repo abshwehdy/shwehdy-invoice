@@ -1,4 +1,4 @@
-# Shwehdy Invoices — invoice.abshwehdy.workers.dev
+# Shwehdy Invoices — shwehdy-invoice.abshwehdy.workers.dev
 
 A private invoicing app on Cloudflare: you, or one of the companies you work for, issue invoices
 and quotations in English or Arabic, to saved clients, with saved bank details, numbered per header.
@@ -56,14 +56,14 @@ public/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
 
 Already set up on Cloudflare:
 - D1 database `shwehdy-invoice` with the schema applied (id in `wrangler.jsonc`).
-- Cloudflare Access app protecting `invoice.abshwehdy.workers.dev`
+- Cloudflare Access app protecting `shwehdy-invoice.abshwehdy.workers.dev`
   (team `321ly.cloudflareaccess.com`, AUD in `wrangler.jsonc`).
 
 To publish: Workers & Pages → Create → Import a repository → `abshwehdy/shwehdy-invoice`,
 build command empty, deploy command `npx wrangler deploy`. Every push to `main` then redeploys.
 (Or from a computer: `npm install && npx wrangler login && npm run deploy`.)
 
-The Worker is named `invoice` so it answers at https://invoice.abshwehdy.workers.dev — the same
+The Worker is named `shwehdy-invoice` so it answers at https://shwehdy-invoice.abshwehdy.workers.dev — the same
 hostname as the Access app. Preview URLs are off so there's no second, unprotected address.
 
 If Access is ever removed or its AUD / team domain don't match, the Worker refuses every request
