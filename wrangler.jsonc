@@ -22,10 +22,9 @@
     }
   ],
 
-  // Live at https://shwehdy-invoice.abshwehdy.workers.dev — the hostname the Access app protects.
-  // To move to invoice.shwehdy.ly later: add
-  //   "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
-  // change the Access app's domain to match, then set workers_dev to false.
+  // Live at https://invoice.shwehdy.ly and https://shwehdy-invoice.abshwehdy.workers.dev.
+  // Both are covered by the Worker-level Cloudflare Access app (protect previews AND production).
+  "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
   "workers_dev": true,
   // preview URLs would be a second, unprotected address — keep them off
   "preview_urls": false,
@@ -33,7 +32,7 @@
   "vars": {
     // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
     "ACCESS_TEAM_DOMAIN": "321ly.cloudflareaccess.com",
-    // "Application Audience (AUD) Tag" from the Access application's overview
+    // "AUD tag" from Worker → Settings → Access (Application values). Several may be given, comma-separated.
     "ACCESS_AUD": "",
     // optional extra lock: comma-separated emails allowed in, on top of the Access policy
     "ALLOWED_EMAILS": "",

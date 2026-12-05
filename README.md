@@ -1,4 +1,4 @@
-# Shwehdy Invoices — shwehdy-invoice.abshwehdy.workers.dev
+# Shwehdy Invoices — invoice.shwehdy.ly
 
 A private invoicing app on Cloudflare: you, or one of the companies you work for, issue invoices
 and quotations in English or Arabic, to saved clients, with saved bank details, numbered per header.

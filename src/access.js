@@ -40,7 +40,9 @@ export async function checkAccess(req, env) {
   if (env.DEV_BYPASS_AUTH === "true" && !env.ACCESS_AUD) return { ok: true, email: "dev@localhost" };
 
   const team = (env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const aud = env.ACCESS_AUD || "";
+  // one or more AUD tags, comma-separated (e.g. the Worker's Access app plus a hostname app)
+  const auds = String(env.ACCESS_AUD || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const aud = auds.join(",");
   if (!team || !aud) return { ok: false, reason: "Access is not configured (set ACCESS_TEAM_DOMAIN and ACCESS_AUD)." };
 
   const token = req.headers.get("Cf-Access-Jwt-Assertion") || readCookie(req, "CF_Authorization");
@@ -62,8 +64,8 @@ export async function checkAccess(req, env) {
     if (!valid) return { ok: false, reason: "Bad signature." };
 
     const now = Math.floor(Date.now() / 1000);
-    const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-    if (!auds.includes(aud)) return { ok: false, reason: "Wrong audience." };
+    const tokenAuds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!tokenAuds.some((x) => auds.includes(x))) return { ok: false, reason: "Wrong audience." };
     if (payload.exp && payload.exp < now - 30) return { ok: false, reason: "Session expired." };
     if (payload.iss && payload.iss !== `https://${team}`) return { ok: false, reason: "Wrong issuer." };
 
