@@ -216,7 +216,13 @@ async function docWithExtras(env, id) {
   const { results: payments } = await env.DB.prepare("SELECT * FROM payments WHERE doc_id = ? ORDER BY date, id").bind(id).all();
   const paid = round(payments.reduce((a, p) => a + num(p.amount), 0), decimalsOf(doc.currency));
   const today = todayIn(TZ(env));
-  return { ...doc, payments, paid, balance: round(doc.total - paid, decimalsOf(doc.currency)), display_status: displayStatus(doc, paid, today) };
+  let is_latest = null;
+  if (doc.seq != null) {
+    const m = await env.DB.prepare("SELECT MAX(seq) AS m FROM documents WHERE issuer_id = ? AND kind = ? AND seq_year = ?")
+      .bind(doc.issuer_id, doc.kind, doc.seq_year).first();
+    is_latest = m && m.m === doc.seq;
+  }
+  return { ...doc, payments, paid, balance: round(doc.total - paid, decimalsOf(doc.currency)), display_status: displayStatus(doc, paid, today), is_latest };
 }
 
 async function saveTotals(env, id) {
@@ -348,9 +354,11 @@ async function convertDoc(env, id) {
   return docWithExtras(env, inv.id);
 }
 
-async function deleteDoc(env, id) {
+async function deleteDoc(env, id, body = {}) {
   const doc = await getDoc(env, id);
-  if (doc.status !== "draft") fail(409, "Only drafts can be deleted. Void an issued invoice instead.");
+  // issued documents (e.g. issued by mistake) can be deleted too, but only by typing their number
+  if (doc.status !== "draft" && doc.number && String(body.confirm || "").trim() !== doc.number)
+    fail(400, `To delete an issued document, type its number (${doc.number}) to confirm.`);
   const stmts = [env.DB.prepare("DELETE FROM payments WHERE doc_id = ?").bind(id)];
   if (doc.converted_from) {
     const q = await getRow(env, "documents", doc.converted_from);
@@ -518,7 +526,7 @@ async function api(req, env, url, user) {
     if (id == null && m === "POST") return createDoc(env, await readBody(req));
     if (id != null && !action && m === "GET") return docWithExtras(env, id);
     if (id != null && !action && m === "PUT") return updateDoc(env, id, await readBody(req));
-    if (id != null && !action && m === "DELETE") return deleteDoc(env, id);
+    if (id != null && !action && m === "DELETE") return deleteDoc(env, id, await readBody(req));
     if (id != null && m === "POST") {
       if (action === "issue") return issueDoc(env, id);
       if (action === "status") return setStatus(env, id, (await readBody(req)).status);

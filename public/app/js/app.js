@@ -653,6 +653,7 @@ async function editor(id, kind, params = new URLSearchParams()) {
       if (doc.id) a.push(`<button type="button" class="btn danger" data-do="delete">Delete draft</button>`);
     }
     if (!isQuote() && doc.status === "issued") a.push(`<button type="button" class="btn danger" data-do="void">Void</button>`);
+    if (doc.status !== "draft" && doc.number) a.push(`<button type="button" class="btn danger" data-do="deleteIssued">Delete</button>`);
     if (!isQuote() && doc.status === "void") a.push(`<button type="button" class="btn" data-do="restore">Restore</button>`);
     if (isQuote() && ["sent", "accepted", "declined"].includes(doc.status)) {
       if (doc.status !== "accepted") a.push(`<button type="button" class="btn" data-do="accepted">Mark accepted</button>`);
@@ -876,6 +877,18 @@ async function editor(id, kind, params = new URLSearchParams()) {
       if (!confirm("Delete this draft?")) return;
       await api("DELETE", "documents/" + doc.id);
       dirty = false; clearTimeout(saveTimer); saveTimer = null;
+      location.hash = isQuote() ? "#/quotes" : "#/";
+    } else if (what === "deleteIssued") {
+      const pays = (doc.payments || []).length;
+      const gap = doc.is_latest
+        ? `It's the most recent number, so ${doc.number} will be used again for your next ${word()} with this header.`
+        : `It is NOT the most recent number, so deleting it leaves a gap in your numbering. If it was sent to a client, use Void instead.`;
+      const typed = prompt(`Delete ${word()} ${doc.number} permanently?\n\n${gap}${pays ? `\nIts ${pays} recorded payment(s) will be deleted too.` : ""}\n\nType ${doc.number} to confirm:`);
+      if (typed == null) return;
+      if (typed.trim() !== doc.number) throw new Error(`That didn't match ${doc.number} — nothing was deleted.`);
+      dirty = false; clearTimeout(saveTimer); saveTimer = null;
+      await api("DELETE", "documents/" + doc.id, { confirm: typed.trim() });
+      toast(`${doc.number} deleted`);
       location.hash = isQuote() ? "#/quotes" : "#/";
     } else if (what === "void" || what === "restore" || what === "accepted" || what === "declined") {
       if (what === "void" && !confirm("Void this invoice? It stays in your records with its number, marked VOID.")) return;
