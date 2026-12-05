@@ -22,9 +22,9 @@
     }
   ],
 
-  // Live at https://invoice.shwehdy.ly and https://shwehdy-invoice.abshwehdy.workers.dev.
+  // Live at https://inv.shwehdy.ly and https://shwehdy-invoice.abshwehdy.workers.dev.
   // Both are covered by the Worker-level Cloudflare Access app (protect previews AND production).
-  "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
+  "routes": [{ "pattern": "inv.shwehdy.ly", "custom_domain": true }],
   "workers_dev": true,
   // preview URLs would be a second, unprotected address — keep them off
   "preview_urls": false,

@@ -1,4 +1,4 @@
-# Shwehdy Invoices — invoice.shwehdy.ly
+# Shwehdy Invoices — inv.shwehdy.ly
 
 A private invoicing app on Cloudflare: you, or one of the companies you work for, issue invoices
 and quotations in English or Arabic, to saved clients, with saved bank details, numbered per header.
@@ -69,10 +69,10 @@ hostname as the Access app. Preview URLs are off so there's no second, unprotect
 If Access is ever removed or its AUD / team domain don't match, the Worker refuses every request
 (it fails closed, never open).
 
-### Moving to invoice.shwehdy.ly later
+### Moving to inv.shwehdy.ly later
 Requires the `shwehdy.ly` zone on this Cloudflare account. In `wrangler.jsonc` add
-`"routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }]` and set
-`"workers_dev": false`; in Zero Trust edit the Access app's domain to `invoice.shwehdy.ly`
+`"routes": [{ "pattern": "inv.shwehdy.ly", "custom_domain": true }]` and set
+`"workers_dev": false`; in Zero Trust edit the Access app's domain to `inv.shwehdy.ly`
 (the AUD tag stays the same).
 
 ## Run locally
@@ -94,5 +94,5 @@ flow onto more pages with the table header repeated.
 
 ## Backups
 
-`https://invoice.shwehdy.ly/api/backup` downloads everything as JSON. D1 also keeps 30 days of
+`https://inv.shwehdy.ly/api/backup` downloads everything as JSON. D1 also keeps 30 days of
 point-in-time history: `npx wrangler d1 time-travel restore shwehdy-invoice --timestamp=…`.
