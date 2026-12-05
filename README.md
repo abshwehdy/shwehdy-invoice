@@ -7,14 +7,15 @@ and quotations in English or Arabic, to saved clients, with saved bank details, 
 src/worker.js        API + serves the app (runs first on every request)
 src/access.js        checks the Cloudflare Access sign-in token
 migrations/          D1 database schema
-public/index.html    the app (no build step)
-public/app.css       app + A4 invoice styles
-public/js/app.js     screens: invoices, quotations, clients, headers, billing details, editor
-public/js/render.js  the printable invoice (English LTR / Arabic RTL)
-public/js/calc.js    totals, tax, discounts, currencies, statuses (shared with the Worker)
-public/js/words.js   amount in words — English and Arabic (تفقيط)
-public/js/qrcode.mjs QR code generator (qrcode-generator, MIT, bundled — nothing loads from outside)
-public/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
+public/index.html    public page: a bare "Sign in" button, nothing else
+public/app/index.html the app (no build step), served at /app/
+public/app/app.css   app + A4 invoice styles
+public/app/js/app.js     screens: invoices, quotations, clients, headers, billing details, editor
+public/app/js/render.js  the printable invoice (English LTR / Arabic RTL)
+public/app/js/calc.js    totals, tax, discounts, currencies, statuses (shared with the Worker)
+public/app/js/words.js   amount in words — English and Arabic (تفقيط)
+public/app/js/qrcode.mjs QR code generator (qrcode-generator, MIT, bundled — nothing loads from outside)
+public/app/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
 ```
 
 ## What it does
@@ -51,6 +52,18 @@ public/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
   **CSV export** (opens in Excel with Arabic intact) and a **JSON backup** at `/api/backup`.
 - Issued documents keep a snapshot of the header/client/bank as they were, so editing a client
   later doesn't silently change old invoices.
+
+## What's public
+
+- `https://inv.shwehdy.ly/` — a blank page with one **Sign in** button. No name, logo, icon or text;
+  `noindex`, and `robots.txt` disallows everything.
+- `https://inv.shwehdy.ly/app/` — the app, its files and its API (`/app/api/…`). Cloudflare Access
+  protects this path, and the Worker also refuses any request without a valid Access token.
+- Anything else — `404 Not found`.
+
+Cloudflare Access setup for this: an Access application for **inv.shwehdy.ly** with path **app**
+(policy "Email Invoice"), and the Worker-level Access set to **Previews only** so `/` stays public.
+Every AUD tag in use is listed in `ACCESS_AUD` (comma-separated).
 
 ## Deploy
 

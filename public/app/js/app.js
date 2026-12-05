@@ -32,7 +32,7 @@ async function api(method, path, body) {
   const opt = { method, headers: { "X-App": "1" }, credentials: "same-origin" };
   if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
   let r;
-  try { r = await fetch("/api/" + path, opt); }
+  try { r = await fetch("/app/api/" + path, opt); }
   catch { throw new Error("Couldn't reach the server — your sign-in may have expired. Reload the page."); }
   if (r.redirected || (r.headers.get("Content-Type") || "").includes("text/html")) throw new Error("Your sign-in expired. Reload the page to sign in again.");
   let data = null;
@@ -151,7 +151,7 @@ async function listView(kind) {
 
   async function load() {
     sessionStorage.setItem(key, JSON.stringify(f));
-    $("#exp").href = "/api/export.csv?" + qs();
+    $("#exp").href = "/app/api/export.csv?" + qs();
     const rows = await api("GET", "documents?" + qs());
     const tbl = $("#tbl");
     if (!tbl) return;

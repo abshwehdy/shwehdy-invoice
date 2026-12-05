@@ -1,5 +1,5 @@
 import { checkAccess } from "./access.js";
-import { computeTotals, displayStatus, formatNumber, todayIn, addDays, round, num, decimalsOf, CURRENCIES } from "../public/js/calc.js";
+import { computeTotals, displayStatus, formatNumber, todayIn, addDays, round, num, decimalsOf, CURRENCIES } from "../public/app/js/calc.js";
 
 /* ============================ helpers ============================ */
 
@@ -485,7 +485,7 @@ async function readBody(req) {
 
 async function api(req, env, url, user) {
   const m = req.method;
-  const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
+  const parts = url.pathname.replace(/^\/app\/api\/?/, "").split("/").filter(Boolean);
   const [res, idStr, action] = parts;
   const id = idStr != null ? Number(idStr) : null;
   if (idStr != null && !Number.isInteger(id)) fail(404, "Not found");
@@ -535,15 +535,37 @@ async function api(req, env, url, user) {
   fail(404, "Not found");
 }
 
+/* Public: only the bare sign-in page. Private: everything under /app/. Anything else: 404. */
+const PUBLIC_FILES = new Set(["/", "/robots.txt"]);
+const PUBLIC_HEADERS = { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "public, max-age=300" };
+
+function notFound() {
+  return new Response("Not found", {
+    status: 404,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", ...SECURITY_HEADERS },
+  });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const path = url.pathname;
+
+    if (PUBLIC_FILES.has(path)) {
+      if (req.method !== "GET" && req.method !== "HEAD") return notFound();
+      return withHeaders(await env.ASSETS.fetch(req), PUBLIC_HEADERS);
+    }
+    if (path === "/index.html") return Response.redirect(url.origin + "/", 301);
+    if (path === "/app") return Response.redirect(url.origin + "/app/", 302);
+    if (!path.startsWith("/app/")) return notFound();
+
+    // ---- private from here on: needs a valid Cloudflare Access sign-in ----
     const auth = await checkAccess(req, env);
     if (!auth.ok) {
-      if (url.pathname.startsWith("/api/")) return json({ error: auth.reason }, 403);
-      return new Response(`Access denied: ${auth.reason}`, { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+      if (path.startsWith("/app/api/")) return json({ error: auth.reason }, 403);
+      return new Response(`Access denied: ${auth.reason}`, { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", ...SECURITY_HEADERS } });
     }
-    if (url.pathname.startsWith("/api/")) {
+    if (path.startsWith("/app/api/")) {
       try {
         const out = await api(req, env, url, auth);
         return out instanceof Response ? withHeaders(out) : json(out);
@@ -555,7 +577,8 @@ export default {
       }
     }
     const res = await env.ASSETS.fetch(req);
-    const cache = /\.(woff2|png|svg)$/.test(url.pathname) ? "private, max-age=86400" : "no-cache";
-    return withHeaders(res, { "Cache-Control": cache });
+    if (res.status === 404) return notFound();
+    const cache = /\.(woff2|png|svg)$/.test(path) ? "private, max-age=86400" : "no-cache";
+    return withHeaders(res, { "Cache-Control": cache, "X-Robots-Tag": "noindex" });
   },
 };
