@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Invoices</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/plex-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">SHWEHDY</a>
+  <nav id="nav">
+    <a href="#/" data-r="invoices">Invoices</a>
+    <a href="#/quotes" data-r="quotes">Quotations</a>
+    <a href="#/clients" data-r="clients">Clients</a>
+    <a href="#/issuers" data-r="issuers">Headers</a>
+    <a href="#/banks" data-r="banks">Payment methods</a>
+  </nav>
+  <a class="who" href="/api/backup" title="Download all data as JSON">Backup</a>
+  <span class="who" id="who"></span>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+</body>
+</html>

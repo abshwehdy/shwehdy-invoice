@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shwehdy-invoice",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+
+  // The Worker runs first on every request, so nothing (not even the
+  // fonts or the app's JS) is served without a valid Cloudflare Access sign-in.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shwehdy-invoice",
+      "database_id": "PASTE-THE-ID-FROM-wrangler-d1-create",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "routes": [{ "pattern": "invoice.shwehdy.ly", "custom_domain": true }],
+
+  // Only reachable on the custom domain, where Access sits in front.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "vars": {
+    // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
+    "ACCESS_TEAM_DOMAIN": "",
+    // "Application Audience (AUD) Tag" from the Access application's overview
+    "ACCESS_AUD": "",
+    // optional extra lock: comma-separated emails allowed in, on top of the Access policy
+    "ALLOWED_EMAILS": "",
+    "TIMEZONE": "Africa/Tripoli"
+  },
+
+  "observability": { "enabled": true }
+}

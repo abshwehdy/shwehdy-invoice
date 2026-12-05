@@ -1,0 +1,14 @@
+{
+  "name": "shwehdy-invoice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply shwehdy-invoice --local",
+    "db:remote": "wrangler d1 migrations apply shwehdy-invoice --remote",
+    "deploy": "wrangler d1 migrations apply shwehdy-invoice --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
