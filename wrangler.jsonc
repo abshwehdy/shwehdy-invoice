@@ -17,7 +17,7 @@
     {
       "binding": "DB",
       "database_name": "shwehdy-invoice",
-      "database_id": "8f37d122-7f7a-477e-92bd-fb8701b69aa8",
+      "database_id": "e19b8753-7830-4cef-bab5-1ac15b458e12",
       "migrations_dir": "migrations"
     }
   ],
@@ -34,7 +34,7 @@
     // e.g. "shwehdy.cloudflareaccess.com"  (Zero Trust → Settings → Custom pages / team domain)
     "ACCESS_TEAM_DOMAIN": "321ly.cloudflareaccess.com",
     // "Application Audience (AUD) Tag" from the Access application's overview
-    "ACCESS_AUD": "1ef0c206eeaa9c393d5c8b950c31229d0917c4fc7b9a9ac015ba17fbb8baf2c2",
+    "ACCESS_AUD": "",
     // optional extra lock: comma-separated emails allowed in, on top of the Access policy
     "ALLOWED_EMAILS": "",
     "TIMEZONE": "Africa/Tripoli"

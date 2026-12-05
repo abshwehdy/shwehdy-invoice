@@ -55,7 +55,7 @@ public/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
 ## Deploy
 
 Already set up on Cloudflare:
-- D1 database `shwehdy-invoice` with the schema applied (id in `wrangler.jsonc`).
+- D1 database `shwehdy-invoice` with the schema applied (id e19b8753-… in `wrangler.jsonc`).
 - Cloudflare Access app protecting `shwehdy-invoice.abshwehdy.workers.dev`
   (team `321ly.cloudflareaccess.com`, AUD in `wrangler.jsonc`).
 
