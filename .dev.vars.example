@@ -1,1 +1,4 @@
 DEV_BYPASS_AUTH=true
+# local only: blank the Access settings so the sign-in bypass applies
+ACCESS_AUD=
+ACCESS_TEAM_DOMAIN=
