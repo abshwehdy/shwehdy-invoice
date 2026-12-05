@@ -60,9 +60,8 @@ You need: the `shwehdy.ly` zone on your Cloudflare account, Node 18+.
 npm install
 npx wrangler login
 
-# 1. database
-npx wrangler d1 create shwehdy-invoice
-#    → copy the database_id it prints into wrangler.jsonc ("PASTE-THE-ID-…")
+# 1. database — already done: D1 "shwehdy-invoice" (8f37d122-…) exists with the schema
+#    applied, and its id is in wrangler.jsonc.
 
 # 2. Cloudflare Access (dashboard: Zero Trust → Access → Applications → Add → Self-hosted)
 #    - Application domain: invoice.shwehdy.ly

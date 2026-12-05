@@ -17,7 +17,7 @@
     {
       "binding": "DB",
       "database_name": "shwehdy-invoice",
-      "database_id": "PASTE-THE-ID-FROM-wrangler-d1-create",
+      "database_id": "8f37d122-7f7a-477e-92bd-fb8701b69aa8",
       "migrations_dir": "migrations"
     }
   ],
