@@ -46,6 +46,9 @@ public/app/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
 - **Numbering**: given out by the server only when you press *Issue*, in one database statement,
   with a unique index — no duplicates, and drafts you abandon never leave gaps. Reprinting never
   changes a number. Void an invoice instead of deleting it; it keeps its number.
+- **Share by WhatsApp / email**: a private link per issued document, with WhatsApp, Email,
+  Copy link and (on phones) Share… buttons that send it with a short message in the invoice's
+  language; you see whether the client opened it.
 - **Payments**: record full or partial payments; statuses Unpaid / Partly paid / Paid / Overdue.
 - **Quotations** → *Convert to invoice*; **Duplicate** any document as a new draft.
 - **Dashboard**: outstanding, overdue, invoiced this month/year (per currency), filters, search,
@@ -59,6 +62,10 @@ public/app/fonts/        IBM Plex Sans Arabic (self-hosted, Latin + Arabic)
   `noindex`, and `robots.txt` disallows everything.
 - `https://inv.shwehdy.ly/app/` — the app, its files and its API (`/app/api/…`). Cloudflare Access
   protects this path, and the Worker also refuses any request without a valid Access token.
+- `https://inv.shwehdy.ly/i/<secret>` — a **share link** for one issued invoice or quotation
+  (only when you create it). Shows that document with Download PDF (and Pay online when it has a
+  payment link). 192-bit random token, `noindex`, no-store; turn it off or replace it any time
+  and it returns 404. Opens are counted, link-preview robots (WhatsApp, Outlook…) are not.
 - Anything else — `404 Not found`.
 
 Cloudflare Access setup for this: an Access application for **inv.shwehdy.ly** with path **app**

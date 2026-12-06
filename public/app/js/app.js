@@ -1,5 +1,5 @@
 import { CURRENCIES, computeTotals, formatMoney, addDays, num } from "./calc.js";
-import { renderSheet, esc } from "./render.js";
+import { renderSheet, esc, fmtDate } from "./render.js";
 
 /* ============================== basics ============================== */
 
@@ -170,7 +170,7 @@ async function listView(kind) {
         <td class="mono hide-sm">${esc(r.due_date || "")}</td>
         <td class="num">${esc(money(r.total, r.currency))}</td>
         ${isInv ? `<td class="num">${r.status === "draft" || r.status === "void" ? "" : esc(money(r.balance, r.currency))}</td>` : ""}
-        <td>${pill(r.display_status)}</td></tr>`).join("")}
+        <td>${pill(r.display_status)}${r.share_enabled && r.view_count ? ` <span class="note" title="Opened ${r.view_count}× by the client">👁 ${r.view_count}</span>` : ""}</td></tr>`).join("")}
       </tbody></table>`;
   }
 
@@ -682,6 +682,7 @@ async function editor(id, kind, params = new URLSearchParams()) {
       </div>
       ${statusCallout()}
       <div class="actions" style="margin:0 0 16px">${actionsHtml()}</div>
+      ${doc.status !== "draft" ? `<div id="shareBox">${shareHtml()}</div>` : ""}
       ${doc.converted_from ? `<p class="note">Created from <a href="#/doc/${doc.converted_from}">a quotation</a>.</p>` : ""}
 
       <fieldset ${dis}><legend>${isQuote() ? "Quotation" : "Invoice"}</legend>
@@ -746,6 +747,103 @@ async function editor(id, kind, params = new URLSearchParams()) {
       radio("oneoff", `<b>Payment link for this ${word()} only</b> <span class="note">e.g. a Stripe link with the amount</span>`) +
       (cur === "oneoff" ? `<label class="f" style="margin-inline-start:24px"><input data-k="pay_link" value="${esc(doc.pay_link || "")}" dir="ltr" placeholder="https://…"><small>Printed as a link and a QR code.</small></label>` : "") +
       radio("none", `<span class="note" style="margin:0">Don't print payment details</span>`);
+  }
+
+  /* ---------- sharing ---------- */
+  function shareUrl() { return doc.share_token ? `${location.origin}/i/${doc.share_token}` : ""; }
+
+  function shareMessage() {
+    const ar = doc.lang === "ar";
+    const c = byId(S.clients, doc.client_id);
+    const iss = byId(S.issuers, doc.issuer_id) || {};
+    const snapIss = (doc.snapshot && doc.snapshot.issuer) || iss;
+    const issuerName = ar ? snapIss.name_ar || snapIss.name_en : snapIss.name_en || snapIss.name_ar;
+    const greetName = c ? c.contact || (ar ? c.name_ar || c.name_en : c.name_en || c.name_ar) : "";
+    const owed = !isQuote() && (doc.paid || 0) > 0 ? doc.balance : doc.total;
+    const amt = `${formatMoney(owed, doc.currency)} ${doc.currency}`;
+    const due = doc.due_date ? fmtDate(doc.due_date, doc.lang) : "";
+    const link = shareUrl();
+    if (ar) {
+      const what = isQuote() ? "عرض السعر" : "الفاتورة";
+      return {
+        subject: `${isQuote() ? "عرض سعر" : "فاتورة"} رقم ${doc.number}${issuerName ? " من " + issuerName : ""}`,
+        body: `مرحباً${greetName ? " " + greetName : ""}،\n\nتجدون ${what} رقم ${doc.number} بمبلغ ${amt}` +
+          (due ? (isQuote() ? `، صالح حتى ${due}` : `، تاريخ الاستحقاق ${due}`) : "") + `:\n${link}\n\nمع الشكر،\n${issuerName || ""}`,
+      };
+    }
+    const what = isQuote() ? "quotation" : "invoice";
+    return {
+      subject: `${isQuote() ? "Quotation" : "Invoice"} ${doc.number}${issuerName ? " from " + issuerName : ""}`,
+      body: `Hello${greetName ? " " + greetName : ""},\n\nPlease find ${what} ${doc.number} for ${amt}` +
+        (due ? (isQuote() ? `, valid until ${due}` : `, due ${due}`) : "") + `:\n${link}\n\nThank you,\n${issuerName || ""}`,
+    };
+  }
+
+  /** WhatsApp number in international form, or "" (then WhatsApp asks who to send to) */
+  function waNumber(phone) {
+    let p = String(phone || "").replace(/[^\d+]/g, "");
+    if (p.startsWith("+")) p = p.slice(1);
+    else if (p.startsWith("00")) p = p.slice(2);
+    else return "";
+    return p.length >= 8 ? p : "";
+  }
+
+  function shareHtml() {
+    const on = doc.share_enabled && doc.share_token;
+    if (!on) {
+      return `<fieldset><legend>Share</legend>
+        <p class="note" style="margin-top:0">Create a private link the client can open on any device to view this ${word()} and download the PDF.
+        Only people with the link can see it, and you can switch it off any time.</p>
+        <button type="button" class="btn primary" data-share="on">${doc.share_token ? "Turn the link back on" : "Create share link"}</button>
+      </fieldset>`;
+    }
+    const c = byId(S.clients, doc.client_id);
+    const seen = doc.view_count > 0
+      ? `Opened ${doc.view_count} time${doc.view_count === 1 ? "" : "s"} · last ${esc(String(doc.last_viewed_at).slice(0, 16).replace("T", " "))} UTC`
+      : "Not opened yet";
+    return `<fieldset><legend>Share</legend>
+      <div style="display:flex;gap:6px;margin-bottom:8px"><input id="shareUrl" readonly value="${esc(shareUrl())}" dir="ltr" aria-label="Share link">
+        <button type="button" class="btn" data-share="copy">Copy link</button></div>
+      <div class="actions" style="margin:0 0 6px">
+        <button type="button" class="btn primary" data-share="whatsapp">WhatsApp</button>
+        <button type="button" class="btn" data-share="email">Email</button>
+        ${navigator.share ? `<button type="button" class="btn" data-share="native">Share…</button>` : ""}
+        <a class="btn" href="${esc(shareUrl())}" target="_blank" rel="noopener">Open</a>
+      </div>
+      <p class="note" style="margin:6px 0">${seen}${c && !waNumber(c.phone) ? ` · Tip: save the client's phone with its country code (+218…) and WhatsApp opens their chat directly.` : ""}</p>
+      <div class="actions" style="margin:0">
+        <button type="button" class="btn small" data-share="off">Turn off link</button>
+        <button type="button" class="btn small" data-share="regen">New link</button>
+      </div>
+    </fieldset>`;
+  }
+
+  async function shareAction(what) {
+    if (what === "on") { doc = await api("POST", `documents/${doc.id}/share`, { enabled: true }); $("#shareBox").innerHTML = shareHtml(); toast("Share link ready"); return; }
+    if (what === "off") { doc = await api("POST", `documents/${doc.id}/share`, { enabled: false }); $("#shareBox").innerHTML = shareHtml(); toast("Link turned off — it no longer opens"); return; }
+    if (what === "regen") {
+      if (!confirm("Replace the link? The old one stops working, so anyone you already sent it to will need the new one.")) return;
+      doc = await api("POST", `documents/${doc.id}/share`, { regenerate: true }); $("#shareBox").innerHTML = shareHtml(); toast("New link created"); return;
+    }
+    const msg = shareMessage();
+    if (what === "copy") {
+      try { await navigator.clipboard.writeText(shareUrl()); } catch { $("#shareUrl").select(); document.execCommand("copy"); }
+      toast("Link copied"); return;
+    }
+    const c = byId(S.clients, doc.client_id);
+    if (what === "whatsapp") {
+      const n = waNumber(c && c.phone);
+      window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg.body)}`, "_blank", "noopener");
+      return;
+    }
+    if (what === "email") {
+      const to = c && c.email ? encodeURIComponent(c.email).replace(/%40/g, "@") : "";
+      location.href = `mailto:${to}?subject=${encodeURIComponent(msg.subject)}&body=${encodeURIComponent(msg.body)}`;
+      return;
+    }
+    if (what === "native") {
+      try { await navigator.share({ title: msg.subject, text: msg.body.replace(shareUrl(), "").trim(), url: shareUrl() }); } catch {}
+    }
   }
 
   function paymentsHtml() {
@@ -859,6 +957,8 @@ async function editor(id, kind, params = new URLSearchParams()) {
       try { doc = await api("DELETE", "payments/" + dp.dataset.delpay); full(); } catch (err) { fail(err); }
       return;
     }
+    const sh = t.closest("[data-share]");
+    if (sh) { try { await shareAction(sh.dataset.share); } catch (err) { fail(err); } return; }
     const d = t.closest("[data-do]");
     if (!d) return;
     try { await doAction(d.dataset.do); } catch (err) { fail(err); }

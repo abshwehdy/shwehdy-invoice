@@ -1,5 +1,6 @@
 import { checkAccess } from "./access.js";
-import { computeTotals, displayStatus, formatNumber, todayIn, addDays, round, num, decimalsOf, CURRENCIES } from "../public/app/js/calc.js";
+import { renderSheet, payUrl, esc, fmtDate } from "../public/app/js/render.js";
+import { computeTotals, displayStatus, formatMoney, formatNumber, todayIn, addDays, round, num, decimalsOf, CURRENCIES } from "../public/app/js/calc.js";
 
 /* ============================ helpers ============================ */
 
@@ -370,6 +371,24 @@ async function deleteDoc(env, id, body = {}) {
   return { deleted: true };
 }
 
+function newToken() {
+  const b = crypto.getRandomValues(new Uint8Array(24)); // 192 bits: unguessable
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** turn a document's share link on / off, or replace it with a new one */
+async function setShare(env, id, body) {
+  const doc = await getDoc(env, id);
+  if (doc.status === "draft") fail(409, "Issue it first — drafts can't be shared.");
+  if (body.regenerate || (body.enabled && !doc.share_token)) {
+    await env.DB.prepare("UPDATE documents SET share_token = ?, share_enabled = 1, view_count = 0, first_viewed_at = NULL, last_viewed_at = NULL WHERE id = ?")
+      .bind(newToken(), id).run();
+  } else {
+    await env.DB.prepare("UPDATE documents SET share_enabled = ? WHERE id = ?").bind(body.enabled ? 1 : 0, id).run();
+  }
+  return docWithExtras(env, id);
+}
+
 async function addPayment(env, id, body) {
   const doc = await getDoc(env, id);
   if (doc.kind !== "invoice" || doc.status !== "issued") fail(409, "Payments can only be recorded on issued invoices");
@@ -400,7 +419,7 @@ async function listDocs(env, url) {
     where.push("(d.number LIKE ?1x OR d.title LIKE ?1x OR d.reference LIKE ?1x OR c.name_en LIKE ?1x OR c.name_ar LIKE ?1x OR c.internal_name LIKE ?1x)");
   }
   let sql = `SELECT d.id, d.kind, d.status, d.number, d.issue_date, d.due_date, d.currency, d.total, d.title, d.reference,
-      d.lang, d.issuer_id, d.client_id, d.converted_to, d.converted_from,
+      d.lang, d.issuer_id, d.client_id, d.converted_to, d.converted_from, d.share_enabled, d.view_count,
       c.name_en AS client_en, c.name_ar AS client_ar, c.internal_name AS client_internal,
       i.name_en AS issuer_en, i.name_ar AS issuer_ar, i.internal_name AS issuer_internal, i.color AS issuer_color,
       COALESCE((SELECT SUM(amount) FROM payments pm WHERE pm.doc_id = d.id), 0) AS paid
@@ -533,6 +552,7 @@ async function api(req, env, url, user) {
       if (action === "duplicate") { const d = await getDoc(env, id); return copyDoc(env, d, d.kind); }
       if (action === "convert") return convertDoc(env, id);
       if (action === "payments") return addPayment(env, id, await readBody(req));
+      if (action === "share") return setShare(env, id, await readBody(req));
     }
   }
   if (res === "payments" && id != null && m === "DELETE") return deletePayment(env, id);
@@ -541,6 +561,118 @@ async function api(req, env, url, user) {
   if (res === "backup" && m === "GET") return backup(env);
 
   fail(404, "Not found");
+}
+
+/* ============================ shared invoice page ============================ */
+
+const PREVIEW_BOTS = /WhatsApp|facebookexternalhit|Facebot|TelegramBot|Twitterbot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|Googlebot|bingbot|Applebot|redditbot|Embedly|Iframely|Outlook|Microsoft Office|Teams|Viber|Signal|preview|bot\b|crawler|spider/i;
+
+const VIEW_JS = `(function(){
+  var sc=document.getElementById("scale"), wrap=document.getElementById("wrap");
+  function fit(){ if(!sc||!wrap) return; var s=Math.min(1,(wrap.clientWidth-4)/794), sh=sc.firstElementChild;
+    sc.style.transform=s===1?"none":"scale("+s+")"; sc.style.width=Math.floor(794*s)+"px";
+    sc.style.height=Math.ceil((sh?sh.offsetHeight:1123)*s)+"px"; }
+  addEventListener("resize",fit); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit); fit();
+  var b=document.getElementById("printBtn"); if(b) b.addEventListener("click",function(){ window.print(); });
+})();`;
+
+const SHARE_TEXT = {
+  en: { pdf: "Download PDF", pay: "Pay online", due: "Amount due", total: "Total", paid: "Paid", void: "This invoice has been cancelled.", invoice: "Invoice", quote: "Quotation" },
+  ar: { pdf: "تحميل PDF", pay: "ادفع إلكترونياً", due: "المبلغ المستحق", total: "الإجمالي", paid: "مدفوعة", void: "تم إلغاء هذه الفاتورة.", invoice: "فاتورة", quote: "عرض سعر" },
+};
+
+async function sharedDoc(env, token) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const row = await env.DB.prepare("SELECT * FROM documents WHERE share_token = ? AND share_enabled = 1").bind(token).first();
+  if (!row || row.status === "draft") return null;
+  return parseDoc(row);
+}
+
+async function sharePage(req, env, url, token, rest) {
+  const doc = await sharedDoc(env, token);
+  if (!doc) return notFound();
+
+  // the page's own files, served only alongside a valid link
+  if (rest === "app.css") return withHeaders(await env.ASSETS.fetch(new Request(new URL("/app/app.css", url))), { "Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex" });
+  if (/^fonts\/plex-(latin|arabic)-(400|500|700)\.woff2$/.test(rest))
+    return withHeaders(await env.ASSETS.fetch(new Request(new URL("/app/" + rest, url))), { "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex" });
+  if (rest === "view.js") return new Response(VIEW_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", ...SECURITY_HEADERS } });
+  if (rest) return notFound();
+
+  const extras = await docWithExtras(env, doc.id);
+  const snap = doc.snapshot || {};
+  const live = await getRow(env, "issuers", doc.issuer_id);
+  const issuer = { ...(live || {}), ...(snap.issuer || {}), logo: live ? live.logo : null };
+  const banks = (doc.payment_ids || []).map((id) => (snap.banks || []).find((b) => b.id === id)).filter(Boolean);
+  const html = renderSheet(doc, { issuer, client: snap.client, banks, paid: extras.paid, displayStatus: extras.display_status });
+
+  // count real opens (not link-preview robots, not HEAD)
+  if (req.method === "GET" && !PREVIEW_BOTS.test(req.headers.get("User-Agent") || "")) {
+    await env.DB.prepare(`UPDATE documents SET view_count = view_count + 1,
+        first_viewed_at = COALESCE(first_viewed_at, datetime('now')), last_viewed_at = datetime('now') WHERE id = ?`).bind(doc.id).run();
+  }
+
+  const lang = doc.lang === "ar" ? "ar" : "en";
+  const T = SHARE_TEXT[lang];
+  const kindWord = doc.kind === "quote" ? T.quote : T.invoice;
+  const issuerName = (lang === "ar" ? issuer.name_ar || issuer.name_en : issuer.name_en || issuer.name_ar) || "";
+  const due = doc.kind === "invoice" && extras.paid > 0 ? extras.balance : doc.total;
+  const amount = `${formatMoney(due, doc.currency)} ${doc.currency}`;
+  const title = `${kindWord} ${doc.number}${issuerName ? " — " + issuerName : ""}`;
+  const desc = extras.display_status === "void" ? T.void
+    : extras.display_status === "paid" ? `${T.total}: ${formatMoney(doc.total, doc.currency)} ${doc.currency} · ${T.paid}`
+    : `${doc.kind === "invoice" ? T.due : T.total}: ${amount}${doc.due_date ? " · " + fmtDate(doc.due_date, lang) : ""}`;
+
+  // same text for the visible bar, with the amount kept left-to-right inside Arabic
+  const bdi = (x) => `<bdi dir="ltr">${esc(x)}</bdi>`;
+  const descHtml = extras.display_status === "void" ? esc(T.void)
+    : extras.display_status === "paid" ? `${esc(T.total)}: ${bdi(formatMoney(doc.total, doc.currency) + " " + doc.currency)} · ${esc(T.paid)}`
+    : `${esc(doc.kind === "invoice" ? T.due : T.total)}: ${bdi(amount)}${doc.due_date ? " · " + esc(fmtDate(doc.due_date, lang)) : ""}`;
+
+  // a "Pay online" button when the invoice carries a payment link
+  let payLink = "";
+  if (doc.kind === "invoice" && !["paid", "void"].includes(extras.display_status)) {
+    if (/^https:\/\//.test(doc.pay_link || "")) payLink = doc.pay_link;
+    else if (banks[0] && ["paypal", "wise", "revolut", "link"].includes(banks[0].method)) payLink = payUrl(banks[0], due, doc.currency);
+  }
+
+  const page = `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>${esc(title)}</title>
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta name="description" content="${esc(desc)}">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/i/${token}/app.css">
+<style>
+  body{background:#efeee9}
+  .sbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fbfaf7;border-bottom:1px solid #e2e0da}
+  .sbar .t{flex:1;min-width:0}
+  .sbar .t b{display:block;font-size:15px;line-height:1.35}
+  .sbar .t span{color:#666;font-size:13px}
+  .sbar .btn{font-size:14px}
+  .sview{padding:20px 12px 50px;display:flex;justify-content:center}
+  @media print{.sbar{display:none}.sview{padding:0;display:block}}
+</style>
+</head>
+<body>
+<header class="sbar" dir="${lang === "ar" ? "rtl" : "ltr"}">
+  <div class="t"><b>${esc(title)}</b><span>${descHtml}</span></div>
+  ${payLink ? `<a class="btn" href="${esc(payLink)}" rel="noopener noreferrer" target="_blank">${esc(T.pay)}</a>` : ""}
+  <button class="btn primary" id="printBtn" type="button">${esc(T.pdf)}</button>
+</header>
+<main class="sview"><div class="sheet-wrap" id="wrap"><div class="sheet-scale" id="scale">${html}</div></div></main>
+<script src="/i/${token}/view.js"></script>
+</body>
+</html>`;
+  return new Response(page, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", ...SECURITY_HEADERS },
+  });
 }
 
 /* Public: only the bare sign-in page. Private: everything under /app/. Anything else: 404. */
@@ -564,6 +696,11 @@ export default {
       return withHeaders(await env.ASSETS.fetch(req), PUBLIC_HEADERS);
     }
     if (path === "/index.html") return Response.redirect(url.origin + "/", 301);
+    const share = path.match(/^\/i\/([A-Za-z0-9_-]+)\/?(.*)$/);
+    if (share) {
+      if (req.method !== "GET" && req.method !== "HEAD") return notFound();
+      return sharePage(req, env, url, share[1], share[2]);
+    }
     if (path === "/app") return Response.redirect(url.origin + "/app/", 302);
     if (!path.startsWith("/app/")) return notFound();
 
